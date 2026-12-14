@@ -929,3 +929,227 @@ a { color: inherit; }
     grid-template-columns: 1fr;
   }
 }
+
+
+/* =========================================
+   LOGO & TAMPILAN IPHONE 11 PRO (375px)
+   ========================================= */
+.brand-logo-img {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.mobile-header-logo {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.mobile-bottom-nav {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .app-shell {
+    padding-bottom: calc(68px + env(safe-area-inset-bottom));
+  }
+
+  .main-content {
+    padding: calc(10px + env(safe-area-inset-top)) 14px 16px !important;
+    gap: 10px !important;
+  }
+
+  /* Sembunyikan elemen besar bawaan desktop */
+  .sidebar,
+  .hero-card,
+  .topbar .eyebrow,
+  .topbar .page-subtitle,
+  .section-heading {
+    display: none !important;
+  }
+
+  /* HEADER SIMPLE & ESTETIK KHUSUS IPHONE */
+  .topbar {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    background: #ffffff !important;
+    padding: 10px 14px !important;
+    border-radius: 14px !important;
+    border: 1px solid #e6ece9 !important;
+    box-shadow: 0 2px 8px rgba(15, 42, 34, 0.04) !important;
+    margin-bottom: 2px !important;
+  }
+
+  .topbar h1 {
+    font-size: 1.05rem !important;
+    margin: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    color: #0f2a22 !important;
+  }
+
+  .topbar .date-chip {
+    display: inline-flex !important;
+    font-size: 0.7rem !important;
+    padding: 4px 9px !important;
+    background: #eff6f3 !important;
+    color: #1b6b52 !important;
+    border-radius: 999px !important;
+    border: none !important;
+    white-space: nowrap !important;
+  }
+
+  .topbar .date-dot {
+    width: 6px !important;
+    height: 6px !important;
+  }
+
+  /* RINGKASAN 2x2: (1) Pemasukan | Pengeluaran, (2) Arus Kas | Tabungan */
+  .summary-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+    margin-bottom: 2px !important;
+  }
+
+  .summary-grid .metric-card {
+    padding: 9px 11px !important;
+    border-radius: 12px !important;
+    min-width: 0 !important;
+  }
+
+  .summary-grid .metric-card .metric-foot,
+  .summary-grid .metric-card .metric-icon {
+    display: none !important;
+  }
+
+  .summary-grid .metric-card .metric-label {
+    font-size: 0.72rem !important;
+    color: #5c7069 !important;
+  }
+
+  .summary-grid .metric-card .metric-value {
+    font-size: 0.94rem !important;
+    margin-top: 2px !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+
+  /* FORM TRANSAKSI LANGSUNG TERLIHAT DI LAYAR IPHONE 11 PRO */
+  .workspace-grid {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 12px !important;
+  }
+
+  .panel {
+    padding: 13px !important;
+    border-radius: 14px !important;
+  }
+
+  .panel-heading {
+    margin-bottom: 8px !important;
+  }
+
+  .panel-heading p,
+  .panel-heading .section-kicker,
+  .panel-symbol {
+    display: none !important;
+  }
+
+  .panel-heading h2 {
+    font-size: 1rem !important;
+    margin: 0 !important;
+  }
+
+  .transaction-form-panel label {
+    font-size: 0.78rem !important;
+    margin-top: 8px !important;
+    margin-bottom: 4px !important;
+  }
+
+  .segmented-control {
+    padding: 3px !important;
+    border-radius: 10px !important;
+  }
+
+  .segment {
+    padding: 7px 8px !important;
+    font-size: 0.82rem !important;
+  }
+
+  .form-two-columns {
+    grid-template-columns: 1fr 1fr !important;
+    gap: 8px !important;
+  }
+
+  input,
+  select {
+    padding: 8px 10px !important;
+    font-size: 0.88rem !important;
+    border-radius: 10px !important;
+  }
+
+  .amount-input input {
+    font-size: 1rem !important;
+  }
+
+  .form-actions {
+    margin-top: 10px !important;
+  }
+
+  .primary-button,
+  .secondary-button {
+    padding: 10px 14px !important;
+    font-size: 0.88rem !important;
+    border-radius: 10px !important;
+  }
+
+  /* MENU NAVIGASI BAWAH AMAN UNTUK HOME BAR IPHONE */
+  .mobile-bottom-nav {
+    display: flex;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(8px);
+    border-top: 1px solid #e6ece9;
+    justify-content: space-around;
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    z-index: 999;
+    box-shadow: 0 -2px 10px rgba(15, 42, 34, 0.05);
+  }
+
+  .mobile-bottom-nav a {
+    text-decoration: none;
+    color: #5c7069;
+    font-size: 0.68rem;
+    font-weight: 600;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 3px 8px;
+    border-radius: 8px;
+  }
+
+  .mobile-bottom-nav a:active,
+  .mobile-bottom-nav a:hover {
+    color: #1b6b52;
+    background: #eff6f3;
+  }
+
+  .mobile-bottom-nav span {
+    font-size: 1rem;
+  }
+}

@@ -1,6 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import "./App.css";
-import { ambilDataSheet, tambahTransaksiSheet } from './sheetApi';
+import {
+  ambilDataSheet,
+  tambahTransaksiSheet,
+  editTransaksiSheet,
+  hapusTransaksiSheet,
+  tambahTabunganSheet,
+  editTabunganSheet,
+  hapusTabunganSheet
+} from './sheetApi';
+
+
 
 
 const STORAGE_KEY = "rumahku_transactions";
@@ -70,6 +80,113 @@ function App() {
   const [query, setQuery] = useState("");
   const [filterType, setFilterType] = useState("Semua");const [reportMonth, setReportMonth] = useState(localDateString().slice(0, 7));
   const [notice, setNotice] = useState("");
+    // --- STATE & FUNGSI TABUNGAN ---
+  const [savings, setSavings] = useState([]);
+  const [savingType, setSavingType] = useState("Setor");
+  const [savingAmount, setSavingAmount] = useState("");
+  const [savingDate, setSavingDate] = useState(localDateString());
+  const [savingNote, setSavingNote] = useState("");
+
+  const totalTabungan = useMemo(() => {
+    return savings.reduce((acc, item) => {
+      return item.type === "Setor" ? acc + item.amount : acc - item.amount;
+    }, 0);
+  }, [savings]);
+
+  const [editingSavingId, setEditingSavingId] = useState(null);
+
+  function resetSavingForm() {
+    setEditingSavingId(null);
+    setSavingType("Setor");
+    setSavingAmount("");
+    setSavingDate(localDateString());
+    setSavingNote("");
+  }
+
+  function handleSavingSubmit(e) {
+    e.preventDefault();
+    const num = Math.round(Number(savingAmount));
+    if (!num || num <= 0) return;
+
+    const idSav = editingSavingId || `SAV-${Date.now()}`;
+    const itemTabungan = {
+      id: idSav,
+      date: savingDate,
+      type: savingType,
+      amount: num,
+      note: savingNote.trim(),
+    };
+
+    // Transaksi pasangan otomatis (Setor = Pengeluaran, Tarik = Pemasukan)
+    const txPasangan = {
+      id: `TX-${idSav}`,
+      date: savingDate,
+      type: savingType === "Setor" ? "Pengeluaran" : "Pemasukan",
+      amount: num,
+      category: savingType === "Setor" ? "Tabungan" : "Lainnya",
+      note: savingNote.trim()
+        ? `${savingType} Tabungan: ${savingNote.trim()}`
+        : `${savingType} Tabungan`,
+    };
+
+    const payloadSheetTx = {
+      id: txPasangan.id,
+      date: txPasangan.date,
+      type: txPasangan.type,
+      amount: txPasangan.amount,
+      walletId: '',
+      toWalletId: '',
+      categoryId: txPasangan.category,
+      note: txPasangan.note,
+    };
+
+    if (!editingSavingId) {
+      setSavings((prev) => [itemTabungan, ...prev]);
+      setTransactions((prev) => [txPasangan, ...prev]);
+      setNotice(`Tabungan (${savingType}) dicatat & otomatis masuk ${txPasangan.type.toLowerCase()}.`);
+
+      tambahTabunganSheet(itemTabungan).catch(() =>
+        setNotice("Tabungan tersimpan di layar, tapi gagal kirim ke Google Sheets.")
+      );
+      tambahTransaksiSheet(payloadSheetTx).catch(() => {});
+    } else {
+      setSavings((prev) =>
+        prev.map((item) => (item.id === editingSavingId ? itemTabungan : item))
+      );
+      setTransactions((prev) =>
+        prev.map((item) => (item.id === txPasangan.id ? txPasangan : item))
+      );
+      setNotice("Data tabungan & transaksi terkait diperbarui.");
+
+      editTabunganSheet(itemTabungan).catch(() =>
+        setNotice("Perubahan tersimpan di layar, tapi gagal update Google Sheets.")
+      );
+      editTransaksiSheet(payloadSheetTx).catch(() => {});
+    }
+    resetSavingForm();
+  }
+
+  function editSaving(item) {
+    setEditingSavingId(item.id);
+    setSavingType(item.type);
+    setSavingAmount(String(item.amount));
+    setSavingDate(item.date);
+    setSavingNote(item.note || "");
+  }
+
+  function deleteSaving(id) {
+    if (window.confirm("Yakin ingin menghapus catatan tabungan ini? (Transaksi terkait juga akan terhapus)")) {
+      setSavings((prev) => prev.filter((item) => item.id !== id));
+      setTransactions((prev) => prev.filter((item) => item.id !== `TX-${id}`));
+      if (editingSavingId === id) resetSavingForm();
+      setNotice("Catatan tabungan & transaksi terkait dihapus.");
+
+      hapusTabunganSheet(id).catch(() =>
+        setNotice("Terhapus di layar, tapi gagal menghapus di Google Sheets.")
+      );
+      hapusTransaksiSheet(`TX-${id}`).catch(() => {});
+    }
+  }
 
   useEffect(() => {
     try {
@@ -99,6 +216,20 @@ function App() {
         .reverse();
 
       setTransactions(dariSheet);
+            if (Array.isArray(data.savings)) {
+        const tabunganSheet = data.savings
+          .map((row) => ({
+            id: String(row.id || ''),
+            date: String(row.date || '').slice(0, 10),
+            type: String(row.type || 'Setor'),
+            amount: Number(row.amount) || 0,
+            note: String(row.note || ''),
+          }))
+          .filter((item) => item.id && item.amount > 0)
+          .reverse();
+        setSavings(tabunganSheet);
+      }
+
     })
     .catch((err) => {
       console.error('Gagal baca Google Sheets:', err);
@@ -208,21 +339,56 @@ const largestCategoryExpense = Math.max(
         ? previous.map((item) => item.id === editingId ? transaction : item)
         : [transaction, ...previous]
     );
+      const payloadSheet = {
+      id: transaction.id,
+      date: transaction.date,
+      type: transaction.type,
+      amount: transaction.amount,
+      walletId: '',
+      toWalletId: '',
+      categoryId: transaction.category,
+      note: transaction.note,
+    };
+
     if (!editingId) {
-  tambahTransaksiSheet({
-    id: transaction.id,
-    date: transaction.date,
-    type: transaction.type,
-    amount: transaction.amount,
-    walletId: '',
-    toWalletId: '',
-    categoryId: transaction.category,
-    note: transaction.note,
-  }).catch((err) => {
-    console.error('Gagal kirim ke Sheet:', err);
-    setNotice('Tersimpan di laptop, tapi gagal kirim ke Google Sheets.');
-  });
-}
+      tambahTransaksiSheet(payloadSheet).catch(() =>
+        setNotice('Tersimpan di layar, tapi gagal kirim ke Google Sheets.')
+      );
+    } else {
+      editTransaksiSheet(payloadSheet).catch(() =>
+        setNotice('Perubahan di layar tersimpan, tapi gagal update Google Sheets.')
+      );
+    }
+    // --- SINKRONISASI DUA ARAH KE FITUR TABUNGAN ---
+    const idSavPasangan = `SAV-${transaction.id}`;
+    if (transaction.type === "Pengeluaran" && transaction.category === "Tabungan") {
+      const savItem = {
+        id: idSavPasangan,
+        date: transaction.date,
+        type: "Setor",
+        amount: transaction.amount,
+        note: transaction.note || "Setor dari transaksi",
+      };
+
+      const sudahAdaDiTabungan = savings.some((s) => s.id === idSavPasangan);
+      if (!sudahAdaDiTabungan) {
+        setSavings((prev) => [savItem, ...prev]);
+        tambahTabunganSheet(savItem).catch(() => {});
+      } else {
+        setSavings((prev) =>
+          prev.map((s) => (s.id === idSavPasangan ? savItem : s))
+        );
+        editTabunganSheet(savItem).catch(() => {});
+      }
+    } else {
+      // Jika sebelumnya kategori Tabungan lalu di-edit menjadi kategori lain, hapus dari tabungan
+      const adaDiTabungan = savings.some((s) => s.id === idSavPasangan);
+      if (adaDiTabungan) {
+        setSavings((prev) => prev.filter((s) => s.id !== idSavPasangan));
+        hapusTabunganSheet(idSavPasangan).catch(() => {});
+      }
+    }
+
 
     setNotice(editingId ? "Transaksi berhasil diperbarui." : "Transaksi berhasil disimpan.");
     resetForm();
@@ -240,6 +406,9 @@ const largestCategoryExpense = Math.max(
 
   function deleteTransaction(id) {
     if (window.confirm("Yakin ingin menghapus transaksi ini?")) {
+            setSavings((prev) => prev.filter((s) => s.id !== `SAV-${id}`));
+      hapusTabunganSheet(`SAV-${id}`).catch(() => {});
+
       setTransactions((previous) => previous.filter((item) => item.id !== id));
       if (editingId === id) resetForm();
       setNotice("Transaksi dihapus.");
@@ -252,25 +421,36 @@ const largestCategoryExpense = Math.max(
     return;
   }
 
-  const escapeCsv = (value) => `"${String(value ?? "").replace(/"/g, '""')}"`;
+   const escapeCsv = (value) => `"${String(value ?? "").replace(/"/g, '""')}"`;
   const rows = [
     ["Tanggal", "Jenis", "Kategori", "Nominal", "Catatan"],
     ...[...reportTransactions]
       .sort((a, b) => a.date.localeCompare(b.date))
       .map((item) => [item.date, item.type, item.category, item.amount, item.note || ""]),
     [],
-    ["Ringkasan", "", "", "", ""],
+    ["Ringkasan Arus Kas", "", "", "", ""],
     ["Total Pemasukan", "", "", reportIncome, ""],
     ["Total Pengeluaran", "", "", reportExpense, ""],
     ["Arus Kas Bersih", "", "", reportBalance, ""],
+    ["Total Saldo Tabungan Akumulatif", "", "", totalTabungan, ""],
+    [],
+    ["Rincian Pengeluaran per Kategori", "Nominal", "Persentase", "", ""],
+    ...expenseByCategory.map((cat) => [
+      cat.name,
+      cat.total,
+      reportExpense > 0 ? `${((cat.total / reportExpense) * 100).toFixed(1)}%` : "0%",
+      "",
+      "",
+    ]),
   ];
+
 
   const csv = "\uFEFF" + rows.map((row) => row.map(escapeCsv).join(",")).join("\n");
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `laporan-rumahku-${reportMonth}.csv`;
+  link.download = `laporan-sae-${reportMonth}.csv`;
   link.click();
   URL.revokeObjectURL(url);
   setNotice(`Laporan ${reportMonth} berhasil diunduh.`);
@@ -279,7 +459,7 @@ const largestCategoryExpense = Math.max(
  function exportBackup() {
 
     const payload = {
-      app: "Rumahku Finance",
+      app: "SAE Finance",
       exportedAt: new Date().toISOString(),
       budget,
       transactions,
@@ -288,7 +468,7 @@ const largestCategoryExpense = Math.max(
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `rumahku-finance-backup-${localDateString()}.json`;
+    link.download = `sae-finance-backup-${localDateString()}.json`;
     link.click();
     URL.revokeObjectURL(url);
     setNotice("Cadangan data berhasil dibuat.");
@@ -324,8 +504,9 @@ const largestCategoryExpense = Math.max(
     <div className="app-shell">
       <aside className="sidebar">
         <a className="brand" href="#dashboard" aria-label="Rumahku Finance">
-          <span className="brand-mark">R</span>
-          <span><strong>Rumahku</strong><small>FINANCE</small></span>
+         <img src="/logo.png" alt="Logo SAE Finance" className="brand-logo-img" />
+<span><strong>SAE</strong><small>FINANCE</small></span>
+
         </a>
 
         <div className="side-label">WORKSPACE</div>
@@ -352,7 +533,8 @@ const largestCategoryExpense = Math.max(
         <header className="topbar">
           <div>
             <div className="eyebrow">OVERVIEW <span>•</span> KEUANGAN KELUARGA</div>
-            <h1>Dashboard Keuangan</h1>
+            <h1><img src="/logo.png" alt="Logo" className="mobile-header-logo" /> SAE Finance</h1>
+
             <p className="page-subtitle">Satu tempat untuk memahami dan mengelola keuangan rumah Anda.</p>
           </div>
           <div className="date-chip"><span className="date-dot" />{new Date().toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</div>
@@ -372,6 +554,7 @@ const largestCategoryExpense = Math.max(
           <div><span className="section-kicker">RINGKASAN BULAN INI</span><h2>Gambaran keuangan</h2></div>
           <span className="period-pill">{new Date().toLocaleDateString("id-ID", { month: "long", year: "numeric" })}</span>
         </section>
+ 
 
         <section className="summary-grid">
           <article className="metric-card">
@@ -388,6 +571,11 @@ const largestCategoryExpense = Math.max(
             <div className="metric-top"><span className="metric-label">Arus kas bersih</span><span className="metric-icon balance-icon">◇</span></div>
             <strong className="metric-value">{formatRupiah(balance)}</strong>
             <span className="metric-foot">Pemasukan dikurangi pengeluaran</span>
+                  </article>
+          <article className="metric-card">
+            <div className="metric-top"><span className="metric-label">Total tabungan</span><span className="metric-icon income-icon">◇</span></div>
+            <strong className="metric-value">{formatRupiah(totalTabungan)}</strong>
+            <span className="metric-foot">Saldo tabungan akumulatif</span>
           </article>
         </section>
 
@@ -521,6 +709,54 @@ const largestCategoryExpense = Math.max(
       </div>
       <span className="count-pill">{expenseByCategory.length} kategori</span>
     </div>
+    {expenseByCategory.length > 0 && (() => {
+      const pieColors = ["#2563eb", "#16a34a", "#f59e0b", "#dc2626", "#8b5cf6", "#06b6d4", "#ec4899", "#64748b", "#14b8a6", "#f97316"];
+      let currentPercent = 0;
+      const gradientParts = expenseByCategory.map((item, idx) => {
+        const pct = reportExpense > 0 ? (item.total / reportExpense) * 100 : 0;
+        const color = pieColors[idx % pieColors.length];
+        const start = currentPercent;
+        const end = currentPercent + pct;
+        currentPercent = end;
+        return `${color} ${start.toFixed(1)}% ${end.toFixed(1)}%`;
+      });
+
+      return (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "24px", alignItems: "center", margin: "20px 0", padding: "16px", background: "#f8fafc", borderRadius: "14px" }}>
+          <div
+            style={{
+              width: "160px",
+              height: "160px",
+              borderRadius: "50%",
+              background: `conic-gradient(${gradientParts.join(", ")})`,
+              position: "relative",
+              flexShrink: 0,
+              margin: "0 auto"
+            }}
+          >
+            <div style={{ position: "absolute", inset: "32px", background: "#f8fafc", borderRadius: "50%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center" }}>
+              <small style={{ fontSize: "11px", color: "#64748b" }}>Total Keluar</small>
+              <strong style={{ fontSize: "12px", color: "#0f172a" }}>{formatRupiah(reportExpense)}</strong>
+            </div>
+          </div>
+
+          <div style={{ flex: 1, minWidth: "200px", display: "flex", flexDirection: "column", gap: "8px" }}>
+            {expenseByCategory.map((item, idx) => {
+              const pct = reportExpense > 0 ? ((item.total / reportExpense) * 100).toFixed(1) : 0;
+              return (
+                <div key={item.name} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: "14px" }}>
+                  <span style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                    <span style={{ width: "12px", height: "12px", borderRadius: "3px", background: pieColors[idx % pieColors.length], display: "inline-block" }} />
+                    <strong>{item.name}</strong>
+                  </span>
+                  <span>{pct}% ({formatRupiah(item.total)})</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      );
+    })()}
 
     {expenseByCategory.length === 0 ? (
       <div className="empty-state report-empty">
@@ -555,6 +791,72 @@ const largestCategoryExpense = Math.max(
     Total {reportTransactions.length} transaksi pada periode yang dipilih.
   </div>
 </section>
+        <section className="panel" id="tabungan">
+          <div className="panel-heading">
+            <div>
+              <span className="section-kicker">AKUMULASI DANA</span>
+              <h2>Tabungan Keluarga</h2>
+              <p>Saldo terus terakumulasi lintas bulan hingga ada penarikan.</p>
+            </div>
+            <span className="panel-symbol">◇</span>
+          </div>
+
+          <div className="report-summary" style={{ marginBottom: "20px" }}>
+            <article className="report-metric">
+              <span>Total Saldo Tabungan Saat Ini</span>
+              <strong className="income-text" style={{ fontSize: "1.4rem" }}>{formatRupiah(totalTabungan)}</strong>
+            </article>
+          </div>
+
+          <form onSubmit={handleSavingSubmit}>
+            <div className="segmented-control" style={{ marginBottom: "12px" }}>
+              <button type="button" className={savingType === "Setor" ? "segment selected income-selected" : "segment"} onClick={() => setSavingType("Setor")}>↗ Setor Tabungan</button>
+              <button type="button" className={savingType === "Tarik" ? "segment selected expense-selected" : "segment"} onClick={() => setSavingType("Tarik")}>↘ Tarik Tabungan</button>
+            </div>
+
+            <div className="form-two-columns">
+              <div>
+                <label htmlFor="saving-amount">Nominal (Rupiah)</label>
+                <div className="amount-input"><span>Rp</span><input id="saving-amount" type="number" min="1" step="1" placeholder="0" value={savingAmount} onChange={(e) => setSavingAmount(e.target.value)} required /></div>
+              </div>
+              <div>
+                <label htmlFor="saving-date">Tanggal</label>
+                <input id="saving-date" type="date" value={savingDate} onChange={(e) => setSavingDate(e.target.value)} required />
+              </div>
+            </div>
+
+            <label htmlFor="saving-note">Catatan Tabungan</label>
+            <input id="saving-note" type="text" placeholder="Contoh: Tabungan rutin bulanan" value={savingNote} onChange={(e) => setSavingNote(e.target.value)} />
+
+                     <div className="form-actions">
+            <button className="primary-button" type="submit">
+              {editingSavingId ? "Simpan perubahan" : `Simpan ${savingType}`} <span>→</span>
+            </button>
+            {editingSavingId && (
+              <button className="secondary-button" type="button" onClick={resetSavingForm}>
+                Batal
+              </button>
+            )}
+          </div>
+        </form>
+
+        {savings.length > 0 && (
+          <div className="transaction-list" style={{ marginTop: "20px" }}>
+            {savings.map((item) => (
+              <div className="transaction-row" key={item.id}>
+                <div className={`transaction-category-icon ${item.type === "Setor" ? "row-income" : "row-expense"}`}>{item.type === "Setor" ? "↗" : "↘"}</div>
+                <div className="transaction-description"><strong>{item.type} Tabungan</strong><span>{item.note || "-"} · {formatDate(item.date)}</span></div>
+                <strong className={`transaction-amount ${item.type === "Setor" ? "income-text" : "expense-text"}`}>{item.type === "Setor" ? "+" : "−"}{formatRupiah(item.amount)}</strong>
+                <div className="row-actions">
+                  <button type="button" onClick={() => editSaving(item)} aria-label="Edit tabungan">Edit</button>
+                  <button type="button" onClick={() => deleteSaving(item.id)} aria-label="Hapus tabungan">Hapus</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        </section>
 
         <section className="panel backup-panel" id="cadangan">
           <div><span className="section-kicker">KEAMANAN DATA</span><h2>Cadangan data</h2><p>Data transaksi saat ini tersimpan di penyimpanan browser pada perangkat ini. Buat file cadangan secara berkala agar data dapat dipulihkan.</p></div>
@@ -564,6 +866,14 @@ const largestCategoryExpense = Math.max(
         <section className="future-note" id="fitur-lanjutan"><span>✦</span><div><strong>Langkah berikutnya: keuangan keluarga yang terhubung</strong><p>Rekening, target tabungan, laporan, dan sinkronisasi antarperangkat akan kita tambahkan setelah fondasi transaksi teruji.</p></div></section>
         <footer className="app-footer">RUMAHKU FINANCE <span>•</span> Kelola dengan bijak, rencanakan dengan tenang.</footer>
       </main>
+            <nav className="mobile-bottom-nav" aria-label="Navigasi HP">
+        <a href="#form-transaksi"><span>＋</span>Input</a>
+        <a href="#tabungan"><span>◇</span>Tabungan</a>
+        <a href="#riwayat"><span>▥</span>Riwayat</a>
+        <a href="#laporan"><span>◷</span>Laporan</a>
+        <a href="#anggaran"><span>▤</span>Anggaran</a>
+      </nav>
+
     </div>
   );
 }
