@@ -137,7 +137,7 @@ function App() {
     () => localStorage.getItem("app_unlocked") === "true"
   );
   const [activeTab, setActiveTab] = useState("dashboard");
-
+const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [settings, setSettings] = useState(() => {
     try {
       return (
@@ -865,12 +865,22 @@ function App() {
           </div>
           <div className="date-chip">
             <span className="date-dot" />
-            {new Date().toLocaleDateString("id-ID", {
-              weekday: "long",
-              day: "numeric",
-              month: "long",
-              year: "numeric",
-            })}
+            <span className="date-full">
+              {new Date().toLocaleDateString("id-ID", {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+                year: "numeric",
+              })}
+            </span>
+            <span className="date-short">
+              {new Date().toLocaleDateString("id-ID", {
+                weekday: "short",
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+              })}
+            </span>
           </div>
         </header>
 
@@ -1946,51 +1956,152 @@ function App() {
         </footer>
       </main>
 
+            {/* Popup Menu Tengah untuk HP */}
+      {mobileMenuOpen && (
+        <>
+          <div
+            className="mobile-menu-backdrop"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+          <div className="mobile-more-popover glass-card">
+            <button
+              type="button"
+              className={activeTab === "anggaran" ? "active" : ""}
+              onClick={() => {
+                setActiveTab("anggaran");
+                setMobileMenuOpen(false);
+              }}
+            >
+              <span className="pop-icon">▤</span> Anggaran
+            </button>
+            <button
+              type="button"
+              className={activeTab === "riwayat" ? "active" : ""}
+              onClick={() => {
+                setActiveTab("riwayat");
+                setMobileMenuOpen(false);
+              }}
+            >
+              <span className="pop-icon">▥</span> Riwayat
+            </button>
+            <button
+              type="button"
+              className={activeTab === "pengaturan" ? "active" : ""}
+              onClick={() => {
+                setActiveTab("pengaturan");
+                setMobileMenuOpen(false);
+              }}
+            >
+              <span className="pop-icon">⚙</span> Pengaturan
+            </button>
+            <button
+              type="button"
+              className={activeTab === "cadangan" ? "active" : ""}
+              onClick={() => {
+                setActiveTab("cadangan");
+                setMobileMenuOpen(false);
+              }}
+            >
+              <span className="pop-icon">⬡</span> Cadangan Data
+            </button>
+            <div className="pop-divider" />
+            <button
+              type="button"
+              className="pop-danger"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                handleLogout();
+              }}
+            >
+              <span className="pop-icon">🔒</span> Kunci Aplikasi
+            </button>
+          </div>
+        </>
+      )}
+
+      {/* Navigasi Bawah HP: 5 Ikon Tanpa Teks */}
       <nav className="bottom-nav glass-card" aria-label="Navigasi utama">
         <button
           type="button"
           className={activeTab === "dashboard" ? "active" : ""}
-          onClick={() => setActiveTab("dashboard")}
+          onClick={() => {
+            setActiveTab("dashboard");
+            setMobileMenuOpen(false);
+          }}
+          aria-label="Dashboard"
+          title="Dashboard"
         >
-          Beranda
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1V9.5z" />
+          </svg>
         </button>
+
         <button
           type="button"
           className={activeTab === "transaksi" ? "active" : ""}
-          onClick={() => setActiveTab("transaksi")}
+          onClick={() => {
+            setActiveTab("transaksi");
+            setMobileMenuOpen(false);
+          }}
+          aria-label="Transaksi"
+          title="Transaksi"
         >
-          Input
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="9" />
+            <line x1="12" y1="8" x2="12" y2="16" />
+            <line x1="8" y1="12" x2="16" y2="12" />
+          </svg>
         </button>
+
         <button
           type="button"
-          className={activeTab === "tabungan" ? "active" : ""}
-          onClick={() => setActiveTab("tabungan")}
+          className={
+            mobileMenuOpen || ["anggaran", "riwayat", "pengaturan", "cadangan"].includes(activeTab)
+              ? "active"
+              : ""
+          }
+          onClick={() => setMobileMenuOpen((prev) => !prev)}
+          aria-label="Menu Lainnya"
+          title="Menu Lainnya"
         >
-          Tabungan
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1.5" />
+            <rect x="14" y="3" width="7" height="7" rx="1.5" />
+            <rect x="3" y="14" width="7" height="7" rx="1.5" />
+            <rect x="14" y="14" width="7" height="7" rx="1.5" />
+          </svg>
         </button>
-        <button
-          type="button"
-          className={activeTab === "riwayat" ? "active" : ""}
-          onClick={() => setActiveTab("riwayat")}
-        >
-          Riwayat
-        </button>
+
         <button
           type="button"
           className={activeTab === "laporan" ? "active" : ""}
-          onClick={() => setActiveTab("laporan")}
+          onClick={() => {
+            setActiveTab("laporan");
+            setMobileMenuOpen(false);
+          }}
+          aria-label="Laporan"
+          title="Laporan"
         >
-          Laporan
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M21.21 15.89A10 10 0 1 1 8 2.83" />
+            <path d="M22 12A10 10 0 0 0 12 2v10z" />
+          </svg>
         </button>
+
         <button
           type="button"
-          className={activeTab === "pengaturan" ? "active" : ""}
-          onClick={() => setActiveTab("pengaturan")}
+          className={activeTab === "tabungan" ? "active" : ""}
+          onClick={() => {
+            setActiveTab("tabungan");
+            setMobileMenuOpen(false);
+          }}
+          aria-label="Tabungan"
+          title="Tabungan"
         >
-          Atur
-        </button>
-        <button type="button" onClick={handleLogout}>
-          Kunci
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <polygon points="12 2 22 9 12 22 2 9 12 2" />
+            <line x1="2" y1="9" x2="22" y2="9" />
+          </svg>
         </button>
       </nav>
     </div>
@@ -1998,4 +2109,5 @@ function App() {
 }
 
 export default App;
+
 
