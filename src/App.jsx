@@ -1187,20 +1187,24 @@ const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
                 </div>
                 <span className="panel-symbol budget-symbol">◷</span>
               </div>
-              <label htmlFor="budget">Batas anggaran (Rupiah)</label>
+                            <label htmlFor="budget">Batas anggaran (Rupiah)</label>
               <div className="amount-input">
                 <span>Rp</span>
                 <input
                   id="budget"
                   type="number"
-                  min="1"
+                  inputMode="numeric"
+                  min="0"
                   step="1"
-                  value={budget}
-                  onChange={(event) =>
-                    setBudget(Math.max(1, Number(event.target.value)))
-                  }
+                  placeholder="0"
+                  value={budget === 0 ? "" : budget}
+                  onChange={(event) => {
+                    const raw = event.target.value;
+                    setBudget(raw === "" ? 0 : Math.max(0, Number(raw)));
+                  }}
                 />
               </div>
+
               <div className="budget-summary">
                 <div>
                   <span>Terpakai Bulan Ini</span>
